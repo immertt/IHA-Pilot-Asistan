@@ -9,7 +9,11 @@ def main() -> None:
             break
         if not command:
             continue
-        print(handle_command(command))
+        try:
+            print(handle_command(command))
+        except Exception as e:
+            print(f"[hata] Komut işlenemedi: {e}")
+            print("Lütfen tekrar deneyin.")
 
 
 if __name__ == "__main__":

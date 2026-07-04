@@ -47,7 +47,13 @@ def handle_command(user_command: str) -> str:
             return msg
 
         tool_func = TOOL_FUNCTIONS[decision.tool_name]
-        result = tool_func(**decision.tool_args)
+        try:
+            result = tool_func(**decision.tool_args)
+        except Exception as e:
+            log_entry(command=user_command, tool_name=decision.tool_name,
+                      params=decision.tool_args, validation_reason=validation.reason,
+                      success=False, result_message=f"Beklenmeyen hata: {e}", step=step)
+            return f"Araç çalıştırılırken beklenmeyen bir hata oluştu: {e}"
 
         log_entry(command=user_command, tool_name=decision.tool_name,
                   params=decision.tool_args, validation_reason=validation.reason,
