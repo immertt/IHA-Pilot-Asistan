@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>İHA Pilot Asistanı</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="wrap">
+        <header class="topbar">
+            <span class="eyebrow">YER KONTROL İSTASYONU</span>
+            <h1>İHA Pilot Asistanı</h1>
+        </header>
+
+        <section class="hero">
+            <div class="radar"></div>
+            <div class="hero-content">
+                <div class="status-row">
+                    <span class="status-dot {{ 'live' if telemetry.in_air else '' }}"></span>
+                    <span class="mode-badge mode-{{ telemetry.mode | lower }}">{{ telemetry.mode }}</span>
+                </div>
+                <div class="gauges">
+                    <div class="gauge">
+                        <span class="gauge-label">İrtifa</span>
+                        <span class="gauge-value">{{ telemetry.altitude }}<small>m</small></span>
+                    </div>
+                    <div class="gauge">
+                        <span class="gauge-label">Konum</span>
+                        <span class="gauge-value gauge-coords">{{ telemetry.x }}, {{ telemetry.y }}</span>
+                    </div>
+                    <div class="gauge gauge-battery">
+                        <span class="gauge-label">Batarya</span>
+                        <span class="gauge-value">{{ telemetry.battery }}<small>%</small></span>
+                        <div class="battery-bar"><div class="battery-fill" style="width: {{ telemetry.battery }}%"></div></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="panel komut-panel">
+            <h2>Komut Ver</h2>
+            <form action="{{ url_for('command') }}" method="POST" class="komut-form">
+                <span class="prompt-glyph">&gt;</span>
+                <input type="text" name="command" placeholder="örn. 50 metreye kalk" autofocus autocomplete="off">
+                <button type="submit">Gönder</button>
+            </form>
+        </section>
+
+        <section class="panel gecmis-panel">
+            <h2>Komut Geçmişi</h2>
+            {% if history %}
+                <ul class="gecmis-list">
+                {% for kayit in history %}
+                    <li class="{{ 'basarili' if kayit.basarili else 'reddedildi' }}{% if loop.first %} yeni{% endif %}">
+                        <span class="gecmis-komut">{{ kayit.command }}</span>
+                        <span class="gecmis-sonuc">{{ kayit.result }}</span>
+                    </li>
+                {% endfor %}
+                </ul>
+            {% else %}
+                <p class="bos">Henüz komut verilmedi.</p>
+            {% endif %}
+        </section>
+    </div>
+</body>
+</html>
