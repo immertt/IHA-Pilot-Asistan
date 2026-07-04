@@ -1,10 +1,13 @@
 import os
+import time
+
 from dataclasses import dataclass
 from typing import Optional
 
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
+from google.genai import errors as genai_errors
 
 from tools.schemas import ALL_TOOLS
 
@@ -22,7 +25,7 @@ class LLMDecision:
     text_response: Optional[str]
 
 
-def ask_llm(user_command: str, telemetry: dict) -> types.GenerateContentResponse:
+def ask_llm(user_command: str, telemetry: dict, max_retries: int = 3) -> types.GenerateContentResponse:
     system_instruction = (
         "Sen bir İHA pilot asistanısın. Kullanıcının doğal dil komutunu "
         "yorumlayıp, elindeki araçlardan uygun olanı çağır. Komut belirsizse "
@@ -31,16 +34,25 @@ def ask_llm(user_command: str, telemetry: dict) -> types.GenerateContentResponse
     )
     contents = f"Güncel telemetri: {telemetry}\n\nKullanıcı komutu: {user_command}"
 
-    return client.models.generate_content(
-        model=MODEL_NAME,
-        contents=contents,
-        config=types.GenerateContentConfig(
-            system_instruction=system_instruction,
-            tools=[types.Tool(function_declarations=ALL_TOOLS)],
-            temperature=0.2,
-        ),
-    )
-
+    for attempt in range(max_retries):
+        try:
+            return client.models.generate_content(
+                model=MODEL_NAME,
+                contents=contents,
+                config=types.GenerateContentConfig(
+                    system_instruction=system_instruction,
+                    tools=[types.Tool(function_declarations=ALL_TOOLS)],
+                    temperature=0.2,
+                ),
+            )
+        except genai_errors.ClientError as e:
+            is_rate_limit = getattr(e, "code", None) == 429
+            if is_rate_limit and attempt < max_retries - 1:
+                wait = 15 * (attempt + 1)
+                print(f"[uyarı] Oran sınırına takıldı, {wait}s bekleniyor... ({attempt + 1}/{max_retries})")
+                time.sleep(wait)
+            else:
+                raise
 
 def interpret_response(response: types.GenerateContentResponse) -> LLMDecision:
     parts = response.candidates[0].content.parts
