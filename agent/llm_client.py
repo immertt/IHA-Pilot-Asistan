@@ -8,10 +8,10 @@ from google.genai import types
 
 from tools.schemas import ALL_TOOLS
 
-load_dotenv()
+load_dotenv(override=True)
 
 client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
-MODEL_NAME = os.getenv("GEMINI_MODEL", "gemini-3-flash")
+MODEL_NAME = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
 
 
 @dataclass
