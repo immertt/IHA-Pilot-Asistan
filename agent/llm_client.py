@@ -47,9 +47,17 @@ def ask_llm(user_command: str, telemetry: dict, max_retries: int = 3) -> types.G
             )
         except genai_errors.ClientError as e:
             is_rate_limit = getattr(e, "code", None) == 429
+            is_daily_quota = is_rate_limit and "PerDay" in str(e)
+
+            if is_daily_quota:
+                raise RuntimeError(
+                    "Günlük Gemini API kotası doldu (gemini-2.5-flash için 20 istek/gün). "
+                    "Tekrar denemek yardımcı olmaz; kota gece sıfırlanır."
+                ) from e
+
             if is_rate_limit and attempt < max_retries - 1:
                 wait = 15 * (attempt + 1)
-                print(f"[uyarı] Oran sınırına takıldı, {wait}s bekleniyor... ({attempt + 1}/{max_retries})")
+                print(f"[uyarı] Dakikalık oran sınırına takıldı, {wait}s bekleniyor... ({attempt + 1}/{max_retries})")
                 time.sleep(wait)
             else:
                 raise
