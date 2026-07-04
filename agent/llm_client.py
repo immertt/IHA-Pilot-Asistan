@@ -25,43 +25,6 @@ class LLMDecision:
     text_response: Optional[str]
 
 
-def ask_llm(user_command: str, telemetry: dict, max_retries: int = 3) -> types.GenerateContentResponse:
-    system_instruction = (
-        "Sen bir İHA pilot asistanısın. Kullanıcının doğal dil komutunu "
-        "yorumlayıp, elindeki araçlardan uygun olanı çağır. Komut belirsizse "
-        "(gerekli parametre eksikse) veya güvensizse hiçbir araç çağırma; "
-        "bunun yerine kullanıcıya normal metinle açıklama iste."
-    )
-    contents = f"Güncel telemetri: {telemetry}\n\nKullanıcı komutu: {user_command}"
-
-    for attempt in range(max_retries):
-        try:
-            return client.models.generate_content(
-                model=MODEL_NAME,
-                contents=contents,
-                config=types.GenerateContentConfig(
-                    system_instruction=system_instruction,
-                    tools=[types.Tool(function_declarations=ALL_TOOLS)],
-                    temperature=0.2,
-                ),
-            )
-        except genai_errors.ClientError as e:
-            is_rate_limit = getattr(e, "code", None) == 429
-            is_daily_quota = is_rate_limit and "PerDay" in str(e)
-
-            if is_daily_quota:
-                raise RuntimeError(
-                    "Günlük Gemini API kotası doldu (gemini-2.5-flash için 20 istek/gün). "
-                    "Tekrar denemek yardımcı olmaz; kota gece sıfırlanır."
-                ) from e
-
-            if is_rate_limit and attempt < max_retries - 1:
-                wait = 15 * (attempt + 1)
-                print(f"[uyarı] Dakikalık oran sınırına takıldı, {wait}s bekleniyor... ({attempt + 1}/{max_retries})")
-                time.sleep(wait)
-            else:
-                raise
-
 def interpret_response(response: types.GenerateContentResponse) -> LLMDecision:
     parts = response.candidates[0].content.parts
 
@@ -80,3 +43,50 @@ def interpret_response(response: types.GenerateContentResponse) -> LLMDecision:
         tool_args=None,
         text_response=response.text,
     )
+
+def build_initial_contents(user_command: str, telemetry: dict) -> list:
+    text = f"Güncel telemetri: {telemetry}\n\nKullanıcı komutu: {user_command}"
+    return [types.Content(role="user", parts=[types.Part.from_text(text=text)])]
+
+
+def call_gemini(contents: list, max_retries: int = 3) -> types.GenerateContentResponse:
+    system_instruction = (
+        "Sen bir İHA pilot asistanısın. Kullanıcının doğal dil komutunu yorumlayıp, "
+        "elindeki araçlardan uygun olanı çağır. Komut belirsizse veya güvensizse "
+        "hiçbir araç çağırma, açıklama iste. Kullanıcının isteği birden fazla adım "
+        "gerektiriyorsa (örn. 'kalk ve eve dön'), adımları SIRAYLA, tek tek araç "
+        "çağırarak gerçekleştir — her çağrının sonucu sana bildirilecek, ona göre "
+        "bir sonraki adıma karar ver. Tüm adımlar bittiğinde normal metinle özetle."
+    )
+
+    for attempt in range(max_retries):
+        try:
+            return client.models.generate_content(
+                model=MODEL_NAME,
+                contents=contents,
+                config=types.GenerateContentConfig(
+                    system_instruction=system_instruction,
+                    tools=[types.Tool(function_declarations=ALL_TOOLS)],
+                    temperature=0.2,
+                ),
+            )
+        except genai_errors.ClientError as e:
+            is_rate_limit = getattr(e, "code", None) == 429
+            is_daily_quota = is_rate_limit and "PerDay" in str(e)
+            if is_daily_quota:
+                raise RuntimeError("Günlük kota doldu.") from e
+            if is_rate_limit and attempt < max_retries - 1:
+                time.sleep(15 * (attempt + 1))
+            else:
+                raise
+
+
+def append_function_call(contents: list, response: types.GenerateContentResponse) -> list:
+    contents.append(response.candidates[0].content)
+    return contents
+
+
+def append_function_result(contents: list, tool_name: str, result: dict) -> list:
+    part = types.Part.from_function_response(name=tool_name, response=result)
+    contents.append(types.Content(role="user", parts=[part]))
+    return contents

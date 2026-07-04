@@ -6,11 +6,13 @@ LOG_PATH = Path(__file__).resolve().parent.parent / "logs" / "command_log.jsonl"
 
 
 def log_entry(command: str, tool_name: str | None, params: dict | None,
-              validation_reason: str, success: bool, result_message: str) -> None:
+              validation_reason: str, success: bool, result_message: str,
+              step: int = 1) -> None:
     LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
 
     entry = {
         "timestamp": datetime.now().isoformat(timespec="seconds"),
+        "step": step,
         "command": command,
         "tool_name": tool_name,
         "params": params,
