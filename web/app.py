@@ -5,7 +5,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from flask import Flask, redirect, render_template, request, url_for  # noqa: E402
 
-from agent.orchestrator import engine, handle_command  # noqa: E402
+from agent.orchestrator import engine, handle_command, reset_session  # noqa: E402
 
 app = Flask(__name__)
 
@@ -31,6 +31,12 @@ def command():
             result = f"Beklenmeyen hata: {e}"
             basarili = False
         history.append({"command": user_command, "result": result, "basarili": basarili})
+    return redirect(url_for("index"))
+
+@app.route("/reset", methods=["POST"])
+def reset():
+    reset_session()
+    history.clear()
     return redirect(url_for("index"))
 
 

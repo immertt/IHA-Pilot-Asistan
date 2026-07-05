@@ -246,3 +246,28 @@ input:focus-visible, button:focus-visible {
     .gauges { gap: 18px; }
     .mode-badge { font-size: 21px; }
 }
+
+.gecmis-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+}
+
+.gecmis-header h2 { margin: 0; }
+
+.btn-reset {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-family: 'Inter', sans-serif;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.btn-reset:hover { border-color: var(--amber); color: var(--amber); }
+.gauge-warn { color: var(--amber); }
+.fill-warn { background: var(--amber); }
+

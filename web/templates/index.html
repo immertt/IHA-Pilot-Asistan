@@ -33,8 +33,8 @@
                     </div>
                     <div class="gauge gauge-battery">
                         <span class="gauge-label">Batarya</span>
-                        <span class="gauge-value">{{ telemetry.battery }}<small>%</small></span>
-                        <div class="battery-bar"><div class="battery-fill" style="width: {{ telemetry.battery }}%"></div></div>
+                        <span class="gauge-value {{ 'gauge-warn' if telemetry.battery < 20 else '' }}">{{ telemetry.battery }}<small>%</small></span>
+                        <div class="battery-bar"><div class="battery-fill {{ 'fill-warn' if telemetry.battery < 20 else '' }}" style="width: {{ telemetry.battery }}%"></div></div>
                     </div>
                 </div>
             </div>
@@ -50,7 +50,12 @@
         </section>
 
         <section class="panel gecmis-panel">
-            <h2>Komut Geçmişi</h2>
+            <div class="gecmis-header">
+                <h2>Komut Geçmişi</h2>
+                <form action="{{ url_for('reset') }}" method="POST">
+                    <button type="submit" class="btn-reset">Yeni Oturum</button>
+                </form>
+            </div>
             {% if history %}
                 <ul class="gecmis-list">
                 {% for kayit in history %}
