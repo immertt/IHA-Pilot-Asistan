@@ -44,9 +44,10 @@ def interpret_response(response: types.GenerateContentResponse) -> LLMDecision:
         text_response=response.text,
     )
 
-def build_initial_contents(user_command: str, telemetry: dict) -> list:
+def append_user_turn(contents: list, user_command: str, telemetry: dict) -> list:
     text = f"Güncel telemetri: {telemetry}\n\nKullanıcı komutu: {user_command}"
-    return [types.Content(role="user", parts=[types.Part.from_text(text=text)])]
+    contents.append(types.Content(role="user", parts=[types.Part.from_text(text=text)]))
+    return contents
 
 
 def call_gemini(contents: list, max_retries: int = 3) -> types.GenerateContentResponse:
@@ -56,7 +57,14 @@ def call_gemini(contents: list, max_retries: int = 3) -> types.GenerateContentRe
         "hiçbir araç çağırma, açıklama iste. Kullanıcının isteği birden fazla adım "
         "gerektiriyorsa (örn. 'kalk ve eve dön'), adımları SIRAYLA, tek tek araç "
         "çağırarak gerçekleştir — her çağrının sonucu sana bildirilecek, ona göre "
-        "bir sonraki adıma karar ver. Tüm adımlar bittiğinde normal metinle özetle."
+        "bir sonraki adıma karar ver. Tüm adımlar bittiğinde normal metinle özetle. "
+        "Sana gönderilen mesaj geçmişi, bu oturumdaki TÜM önceki komutları ve "
+        "sonuçlarını içerir — bunu gerçek bir hafıza gibi kullan. Kullanıcı önceki "
+        "bir işlemi sorarsa (örn. 'az önce ne yaptım', 'kaç metreye çıkmıştım'), "
+        "'hatırlamıyorum' deme; geçmişe bakıp gerçek cevabı ver. ÖNEMLİ: eğer "
+        "geçmişte gerçekten kayıtlı bir eylem yoksa, mevcut telemetriden bir "
+        "geçmiş eylem UYDURMA — sadece telemetriyi bir gerçek olarak bildir ve "
+        "bu oturumda henüz bir eylem gerçekleştirilmediğini açıkça belirt."
     )
 
     for attempt in range(max_retries):

@@ -14,6 +14,10 @@ class SimulationEngine:
     def __init__(self) -> None:
         self.state = SimulationState()
 
+    def reset(self) -> None:
+        """Simülasyonu sıfırdan başlatır (yeni oturum)"""
+        self.state = SimulationState()
+        
     def get_telemetry(self) -> ToolResult:
         return ToolResult(True, "Telemetri okundu.", self.state.to_dict())
 

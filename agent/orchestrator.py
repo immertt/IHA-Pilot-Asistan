@@ -2,10 +2,22 @@
 LLM, validator, engine ve logger modüllerini çagırıp birbiri arasında
 veri taşıma işlemi gerçekleştirir.
 """
-from agent.llm_client import build_initial_contents, call_gemini, append_function_call, append_function_result, interpret_response
+from agent.llm_client import append_user_turn, call_gemini, append_function_call, append_function_result, interpret_response
 from logging_.logger import log_entry
 from safety.validator import validate
 from simulation.engine import SimulationEngine
+
+MAX_STEPS = 8
+MAX_HISTORY_ENTRIES = 40
+
+conversation_history: list = []
+
+
+def reset_session() -> None:
+    conversation_history.clear()
+    engine.reset()
+    print("[bilgi] Oturum sıfırlandı: hafıza ve simülasyon durumu temizlendi.")
+
 
 engine = SimulationEngine()
 
@@ -17,19 +29,21 @@ TOOL_FUNCTIONS = {
     "go_to": lambda **kwargs: engine.go_to(kwargs["x"], kwargs["y"], kwargs["altitude"]),
 }
 
-MAX_STEPS = 8
 
+def handle_command(user_command: str) -> str:    
+    if len(conversation_history) > MAX_HISTORY_ENTRIES:
+        conversation_history.clear()
+        print("[bilgi] Konuşma geçmişi çok uzadı, hafıza otomatik sıfırlandı.")
 
-def handle_command(user_command: str) -> str:
     telemetry = engine.get_telemetry().state
-    contents = build_initial_contents(user_command, telemetry)
-    yapilan_islemler = []
+    append_user_turn(conversation_history, user_command, telemetry)
 
     for step in range(1, MAX_STEPS + 1):
-        response = call_gemini(contents)
+        response = call_gemini(conversation_history)
         decision = interpret_response(response)
 
         if not decision.wants_tool:
+            append_function_call(conversation_history, response)
             log_entry(command=user_command, tool_name=None, params=None,
                       validation_reason="LLM arac cagirmadi.", success=True,
                       result_message=decision.text_response, step=step)
@@ -39,6 +53,9 @@ def handle_command(user_command: str) -> str:
         validation = validate(decision.tool_name, decision.tool_args, engine.state.to_dict())
 
         if not validation.accepted:
+            append_function_call(conversation_history, response)
+            append_function_result(conversation_history, decision.tool_name,
+                                    {"success": False, "message": validation.reason})
             log_entry(command=user_command, tool_name=decision.tool_name,
                       params=decision.tool_args, validation_reason=validation.reason,
                       success=False, result_message="Guvenlik kontrolunden gecemedi.", step=step)
@@ -50,6 +67,9 @@ def handle_command(user_command: str) -> str:
         try:
             result = tool_func(**decision.tool_args)
         except Exception as e:
+            append_function_call(conversation_history, response)
+            append_function_result(conversation_history, decision.tool_name,
+                                    {"success": False, "message": f"Beklenmeyen hata: {e}"})
             log_entry(command=user_command, tool_name=decision.tool_name,
                       params=decision.tool_args, validation_reason=validation.reason,
                       success=False, result_message=f"Beklenmeyen hata: {e}", step=step)
@@ -59,13 +79,9 @@ def handle_command(user_command: str) -> str:
                   params=decision.tool_args, validation_reason=validation.reason,
                   success=result.success, result_message=result.message, step=step)
         print(f"  [{step}/{MAX_STEPS}] {decision.tool_name} -> {result.message}")
-        yapilan_islemler.append(result.message)
 
-        contents = append_function_call(contents, response)
-        contents = append_function_result(
-            contents, decision.tool_name,
-            {"success": result.success, "message": result.message, "state": result.state},
-        )
+        append_function_call(conversation_history, response)
+        append_function_result(conversation_history, decision.tool_name,
+                                {"success": result.success, "message": result.message, "state": result.state})
 
-    ozet = " ".join(yapilan_islemler)
-    return f"Maksimum adım sayısına ulaşıldı (LLM son onayı veremedi). Tamamlanan işlemler: {ozet}"
+    return "Maksimum adım sayısına ulaşıldı, görev tamamlanamadı."
