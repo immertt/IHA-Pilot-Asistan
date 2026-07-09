@@ -42,11 +42,13 @@
 
         <section class="panel komut-panel">
             <h2>Komut Ver</h2>
-            <form action="{{ url_for('command') }}" method="POST" class="komut-form">
+            <form action="{{ url_for('command') }}" method="POST" class="komut-form" id="komut-form">
                 <span class="prompt-glyph">&gt;</span>
-                <input type="text" name="command" placeholder="örn. 50 metreye kalk" autofocus autocomplete="off">
+                <input type="text" name="command" id="komut-input" placeholder="örn. 50 metreye kalk" autofocus autocomplete="off">
+                <button type="button" id="mic-btn" class="btn-mic" title="Sesli komut">🎤</button>
                 <button type="submit">Gönder</button>
             </form>
+            <p id="mic-status" class="mic-status"></p>
         </section>
 
         <section class="panel gecmis-panel">
@@ -70,5 +72,55 @@
             {% endif %}
         </section>
     </div>
+    <script>
+    (function () {
+        const SpeechRecognitionCtor = window.SpeechRecognition || window.webkitSpeechRecognition;
+        const micBtn = document.getElementById('mic-btn');
+        const input = document.getElementById('komut-input');
+        const form = document.getElementById('komut-form');
+        const statusEl = document.getElementById('mic-status');
+
+        if (!SpeechRecognitionCtor) {
+            micBtn.disabled = true;
+            micBtn.title = 'Tarayıcınız sesli komutu desteklemiyor (Chrome veya Edge kullanın)';
+            return;
+        }
+
+        const recognition = new SpeechRecognitionCtor();
+        recognition.lang = 'tr-TR';
+        recognition.continuous = false;
+        recognition.interimResults = false;
+        recognition.maxAlternatives = 1;
+
+        let listening = false;
+
+        micBtn.addEventListener('click', () => {
+            if (listening) return;
+            recognition.start();
+        });
+
+        recognition.addEventListener('start', () => {
+            listening = true;
+            micBtn.classList.add('mic-listening');
+            statusEl.textContent = 'Dinliyorum...';
+        });
+
+        recognition.addEventListener('result', (event) => {
+            const transcript = event.results[0][0].transcript;
+            input.value = transcript;
+            statusEl.textContent = 'Algılandı: "' + transcript + '"';
+            form.submit();
+        });
+
+        recognition.addEventListener('error', (event) => {
+            statusEl.textContent = 'Sesli komut algılanamadı (' + event.error + '). Lütfen tekrar deneyin.';
+        });
+
+        recognition.addEventListener('end', () => {
+            listening = false;
+            micBtn.classList.remove('mic-listening');
+        });
+    })();
+    </script>
 </body>
 </html>
