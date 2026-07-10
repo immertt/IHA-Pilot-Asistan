@@ -1,26 +1,25 @@
 """
-LLM, validator, engine ve logger modüllerini çagırıp birbiri arasında
-veri taşıma işlemi gerçekleştirir.
+LLM, validator, engine ve logger modüllerini çağırıp aralarında veri taşır.
+Çok adımlı planlama, konuşma hafızası, batarya önerisi ve red açıklaması içerir.
 """
-from agent.llm_client import append_user_turn, call_gemini, append_function_call, append_function_result, interpret_response
+from agent.llm_client import (
+    append_user_turn, call_gemini, append_function_call,
+    append_function_result, interpret_response,
+)
 from logging_.logger import log_entry
 from safety.validator import validate
 from safety.battery_advisor import check_battery_warning
 from simulation.engine import SimulationEngine
 
+
 MAX_STEPS = 8
 MAX_HISTORY_ENTRIES = 40
 
 conversation_history: list = []
-
-
-def reset_session() -> None:
-    conversation_history.clear()
-    engine.reset()
-    print("[bilgi] Oturum sıfırlandı: hafıza ve simülasyon durumu temizlendi.")
-
+last_rejection: dict | None = None
 
 engine = SimulationEngine()
+
 
 TOOL_FUNCTIONS = {
     "get_telemetry": lambda **kwargs: engine.get_telemetry(),
@@ -30,13 +29,33 @@ TOOL_FUNCTIONS = {
     "go_to": lambda **kwargs: engine.go_to(kwargs["x"], kwargs["y"], kwargs["altitude"]),
 }
 
+### "neden" sorusunu tanıyan kalıplar
+WHY_KEYWORDS = ("neden", "niye", "niçin", "sebep", "açıkla", "gerekçe")
+
+def reset_session() -> None:
+    global last_rejection
+    conversation_history.clear()
+    engine.reset()
+    last_rejection = None
+    print("[bilgi] Oturum sıfırlandı: hafıza, simülasyon ve son red temizlendi.")
+
 def _finalize(message: str) -> str:
     warning = check_battery_warning(engine.state.to_dict())
     if warning:
         return f"{message}\n\n{warning}"
     return message
 
-def handle_command(user_command: str) -> str:    
+def handle_command(user_command: str) -> str:
+    global last_rejection
+    # "neden" modu: son reddi kod tabanlı açıkla (LLM'e gitmeden)
+    temiz = user_command.strip().lower()
+    if last_rejection is not None and any(k in temiz for k in WHY_KEYWORDS):
+        return (
+            f"Son reddedilen komut: \"{last_rejection['command']}\"\n"
+            f"Uygulanan kural: {last_rejection['rule_name']}\n\n"
+            f"{last_rejection['explanation']}"
+        )
+
     if len(conversation_history) > MAX_HISTORY_ENTRIES:
         conversation_history.clear()
         print("[bilgi] Konuşma geçmişi çok uzadı, hafıza otomatik sıfırlandı.")
@@ -59,6 +78,13 @@ def handle_command(user_command: str) -> str:
         validation = validate(decision.tool_name, decision.tool_args, engine.state.to_dict())
 
         if not validation.accepted:
+            last_rejection = {                ### YENİ: son reddi hafızaya al
+                "command": user_command,
+                "reason": validation.reason,
+                "rule_name": validation.rule_name,
+                "explanation": validation.explanation,
+            }
+
             append_function_call(conversation_history, response)
             append_function_result(conversation_history, decision.tool_name,
                                     {"success": False, "message": validation.reason})
