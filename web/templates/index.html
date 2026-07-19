@@ -64,6 +64,11 @@
                     <li class="{{ 'basarili' if kayit.basarili else 'reddedildi' }}{% if loop.first %} yeni{% endif %}">
                         <span class="gecmis-komut">{{ kayit.command }}</span>
                         <span class="gecmis-sonuc">{{ kayit.result }}</span>
+                        {% if kayit.reddedildi %}
+                        <form action="{{ url_for('aciklama') }}" method="POST" class="neden-form">
+                            <button type="submit" class="btn-neden">Neden reddedildi?</button>
+                        </form>
+                        {% endif %}
                     </li>
                 {% endfor %}
                 </ul>

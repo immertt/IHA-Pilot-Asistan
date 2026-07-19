@@ -224,7 +224,10 @@ input:focus-visible, button:focus-visible {
     color: var(--text-muted);
 }
 
-.gecmis-sonuc { font-size: 14px; }
+.gecmis-sonuc {
+    font-size: 14px;
+    white-space: pre-line;
+}
 
 .gecmis-list li.yeni { animation: slide-in 0.35s ease; }
 
@@ -295,4 +298,22 @@ input:focus-visible, button:focus-visible {
     color: var(--text-muted);
     min-height: 16px;
     margin: 8px 0 0;
+}
+
+.neden-form { margin-top: 8px; }
+
+.btn-neden {
+    background: transparent;
+    border: 1px solid var(--amber);
+    color: var(--amber);
+    border-radius: 6px;
+    padding: 5px 12px;
+    font-family: 'Inter', sans-serif;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.btn-neden:hover {
+    background: var(--amber);
+    color: var(--bg);
 }

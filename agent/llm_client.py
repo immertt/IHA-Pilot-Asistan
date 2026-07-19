@@ -64,7 +64,11 @@ def call_gemini(contents: list, max_retries: int = 3) -> types.GenerateContentRe
         "'hatırlamıyorum' deme; geçmişe bakıp gerçek cevabı ver. ÖNEMLİ: eğer "
         "geçmişte gerçekten kayıtlı bir eylem yoksa, mevcut telemetriden bir "
         "geçmiş eylem UYDURMA — sadece telemetriyi bir gerçek olarak bildir ve "
-        "bu oturumda henüz bir eylem gerçekleştirilmediğini açıkça belirt."
+        "bu oturumda henüz bir eylem gerçekleştirilmediğini açıkça belirt.""TELEMETRİ RAPORLAMA: get_telemetry aracını çağırdığında veya bir görev "
+        "özetinde telemetriden bahsederken, 'durum bildirildi' gibi belirsiz "
+        "ifadeler KULLANMA — dönen gerçek değerleri (konum, irtifa, batarya, mod) "
+        "açıkça, sayılarla belirt. Örnek: 'Mevcut durum: (50, 20) konumunda, "
+        "20 metre irtifada, batarya %98.5, havada.'"
     )
 
     for attempt in range(max_retries):
